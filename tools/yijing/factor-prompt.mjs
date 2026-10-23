@@ -8,7 +8,7 @@
 //   ② 对话中的大模型（正在调工具的模型）按 prompt 填 JSON
 //   ③ 把 {"JB":0.6,...} 作为 inputs 传给 yijing_divine → LLM 打分真正驱动 384 爻
 // 语义：宫级打分为「绝对自评」（0=极弱 1=极强 0.5=中性），卦象走绝对 0.5 阈值（不走市场基线）。
-import { getBuiltinScript } from '../../lib/yijing/checkpoints.mjs'
+import { getBuiltinScript, DEFAULT_SCRIPT_ID } from '../../lib/yijing/checkpoints.mjs'
 import { loadCustomScript } from '../../lib/yijing/registry.mjs'
 
 export const TOOL_PARAMS = {
@@ -32,8 +32,9 @@ const VETO_NOTE = {
 /** 纯函数主入口（零 DSH 依赖，可单测） */
 export function runYijingFactorPrompt(args = {}, config = {}) {
   const matter = args.matter || '(未提供决策事项)'
-  const sid = args.script || config.defaultScript || 'motor-design'
-  const script = getBuiltinScript(sid) || loadCustomScript(sid) || getBuiltinScript('motor-design')
+  // v0.9.7：与 divine 保持同一默认剧本（1296 v2），否则打分模板给 8 域宫码、回填时 6 域不匹配
+  const sid = args.script || config.defaultScript || DEFAULT_SCRIPT_ID
+  const script = getBuiltinScript(sid) || loadCustomScript(sid) || getBuiltinScript(DEFAULT_SCRIPT_ID)
   const vetoCodes = new Set(
     ((script.veto && script.veto.domains) || []).map((c) => String(c).toUpperCase()),
   )

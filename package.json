@@ -1,6 +1,6 @@
 {
   "name": "dsh-daoyi-yijing",
-  "version": "0.9.6",
+  "version": "0.9.7",
   "type": "module",
   "main": "./index.mjs",
   "exports": {
@@ -25,7 +25,11 @@
     "README.md"
   ],
   "scripts": {
-    "verify": "node scripts/verify.mjs"
+  "verify": "node scripts/verify.mjs",
+  "test:v2": "node scripts/test_motor_design_v2.mjs",
+  "test:baselines": "node scripts/test_motor_baselines.mjs",
+  "gen:v2": "node scripts/gen_motor_design_v2.mjs --stats",
+  "calib:motor": "node scripts/calibrate_motor_baselines.mjs --n 600 --seed 20261024"
   },
   "dsh": {
     "bundle": {

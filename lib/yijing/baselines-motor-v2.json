@@ -1,0 +1,278 @@
+{
+  "script_id": "motor-design-v2",
+  "generated_at": "2026-10-23T18:08:40.375Z",
+  "sample_size": 600,
+  "seed": 20261024,
+  "quantile": "p50（卦象编码默认阈值）",
+  "source": "synthetic",
+  "domains": {
+    "EM": {
+      "n": 600,
+      "coverage": 1,
+      "frozen": false,
+      "p25": 0,
+      "p50": 0.1667,
+      "p75": 0.8333,
+      "min": 0,
+      "max": 1
+    },
+    "TH": {
+      "n": 600,
+      "coverage": 1,
+      "frozen": false,
+      "p25": 0,
+      "p50": 0.1667,
+      "p75": 0.8333,
+      "min": 0,
+      "max": 1
+    },
+    "ME": {
+      "n": 600,
+      "coverage": 1,
+      "frozen": false,
+      "p25": 0,
+      "p50": 0.1667,
+      "p75": 1,
+      "min": 0,
+      "max": 1
+    },
+    "MT": {
+      "n": 600,
+      "coverage": 1,
+      "frozen": false,
+      "p25": 0,
+      "p50": 0.08335,
+      "p75": 1,
+      "min": 0,
+      "max": 1
+    },
+    "EC": {
+      "n": 600,
+      "coverage": 1,
+      "frozen": false,
+      "p25": 0,
+      "p50": 0.1667,
+      "p75": 0.8333,
+      "min": 0,
+      "max": 1
+    },
+    "CM": {
+      "n": 600,
+      "coverage": 1,
+      "frozen": false,
+      "p25": 0,
+      "p50": 0.1667,
+      "p75": 1,
+      "min": 0,
+      "max": 1,
+      "degenerate": "zero-median",
+      "note": "中位为 0，阈值提至最小正值 0.166700（防 >=0 全阳）"
+    }
+  },
+  "groups": {
+    "si": {
+      "1": {
+        "n": 600,
+        "coverage": 1,
+        "frozen": false,
+        "p25": 0.2333,
+        "p50": 0.3667,
+        "p75": 0.5333,
+        "min": 0,
+        "max": 0.9333
+      },
+      "2": {
+        "n": 600,
+        "coverage": 1,
+        "frozen": false,
+        "p25": 0.2308,
+        "p50": 0.3782,
+        "p75": 0.5128,
+        "min": 0,
+        "max": 0.9487
+      },
+      "3": {
+        "n": 600,
+        "coverage": 1,
+        "frozen": false,
+        "p25": 0.24,
+        "p50": 0.3733,
+        "p75": 0.52,
+        "min": 0,
+        "max": 0.96
+      },
+      "4": {
+        "n": 600,
+        "coverage": 1,
+        "frozen": false,
+        "p25": 0.25,
+        "p50": 0.3333,
+        "p75": 0.5,
+        "min": 0,
+        "max": 1
+      },
+      "5": {
+        "n": 600,
+        "coverage": 1,
+        "frozen": false,
+        "p25": 0.2571,
+        "p50": 0.3714,
+        "p75": 0.4857,
+        "min": 0,
+        "max": 0.9476
+      },
+      "6": {
+        "n": 600,
+        "coverage": 1,
+        "frozen": false,
+        "p25": 0.2424,
+        "p50": 0.3636,
+        "p75": 0.5,
+        "min": 0,
+        "max": 0.9545
+      }
+    },
+    "ci": {
+      "1": {
+        "n": 600,
+        "coverage": 1,
+        "frozen": false,
+        "p25": 0.2375,
+        "p50": 0.3778,
+        "p75": 0.5,
+        "min": 0,
+        "max": 0.9444
+      },
+      "2": {
+        "n": 600,
+        "coverage": 1,
+        "frozen": false,
+        "p25": 0.2485,
+        "p50": 0.375,
+        "p75": 0.5,
+        "min": 0,
+        "max": 0.9524
+      },
+      "3": {
+        "n": 600,
+        "coverage": 1,
+        "frozen": false,
+        "p25": 0.2414,
+        "p50": 0.3793,
+        "p75": 0.4943,
+        "min": 0,
+        "max": 0.9483
+      },
+      "4": {
+        "n": 600,
+        "coverage": 1,
+        "frozen": false,
+        "p25": 0.2414,
+        "p50": 0.3793,
+        "p75": 0.4943,
+        "min": 0,
+        "max": 0.9483
+      },
+      "5": {
+        "n": 600,
+        "coverage": 1,
+        "frozen": false,
+        "p25": 0.2414,
+        "p50": 0.3793,
+        "p75": 0.4943,
+        "min": 0,
+        "max": 0.9483
+      },
+      "6": {
+        "n": 600,
+        "coverage": 1,
+        "frozen": false,
+        "p25": 0.2485,
+        "p50": 0.375,
+        "p75": 0.5,
+        "min": 0,
+        "max": 0.9524
+      }
+    },
+    "xi": {
+      "1": {
+        "n": 600,
+        "coverage": 1,
+        "frozen": false,
+        "p25": 0.38005,
+        "p50": 0.5145,
+        "p75": 0.659,
+        "min": 0,
+        "max": 1
+      },
+      "2": {
+        "n": 600,
+        "coverage": 1,
+        "frozen": false,
+        "p25": 0.2775,
+        "p50": 0.4509,
+        "p75": 0.5896,
+        "min": 0,
+        "max": 1
+      },
+      "3": {
+        "n": 600,
+        "coverage": 1,
+        "frozen": false,
+        "p25": 0.2428,
+        "p50": 0.4104,
+        "p75": 0.5491,
+        "min": 0,
+        "max": 1
+      },
+      "4": {
+        "n": 600,
+        "coverage": 1,
+        "frozen": false,
+        "p25": 0.2081,
+        "p50": 0.341,
+        "p75": 0.5145,
+        "min": 0,
+        "max": 1
+      },
+      "5": {
+        "n": 600,
+        "coverage": 1,
+        "frozen": false,
+        "p25": 0.1329,
+        "p50": 0.2081,
+        "p75": 0.4104,
+        "min": 0,
+        "max": 0.8266
+      },
+      "6": {
+        "n": 600,
+        "coverage": 1,
+        "frozen": false,
+        "p25": 0.1734,
+        "p50": 0.2428,
+        "p75": 0.4162,
+        "min": 0,
+        "max": 0.8671
+      }
+    }
+  },
+  "strata": {},
+  "meta": {
+    "synthetic": true,
+    "engine_note": "合成基线：分位阈值保证满熵（约 50% 样本判阳），但参照系本身是设计空间分层采样，非真实行业分布",
+    "distribution": "uniform U(0.05,0.95)",
+    "tier_weights": null,
+    "domain_codes": [
+      "EM",
+      "TH",
+      "ME",
+      "MT",
+      "EC",
+      "CM"
+    ],
+    "granularity": "domain（域粒度输入 0~1；与检查点粒度基线不可混用）",
+    "replace_hint": "积累真实方案样本后：node scripts/calibrate_motor_baselines.mjs --inputs samples.json 重算即替换",
+    "degenerate_guard": "p50==0 且 distinct>1 → 阈值提至最小正值（防 value>=0 全阳）；distinct<=1 → frozen 恒阴"
+  }
+}

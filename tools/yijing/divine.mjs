@@ -1,6 +1,6 @@
 // divine.mjs — 工具 yijing_divine（主入口）
 import { evaluate } from '../../lib/yijing/reviewer.mjs'
-import { getBuiltinScript, buildCheckpointDatabase } from '../../lib/yijing/checkpoints.mjs'
+import { getBuiltinScript, buildCheckpointDatabase, DEFAULT_SCRIPT_ID } from '../../lib/yijing/checkpoints.mjs'
 import { loadCustomScript } from '../../lib/yijing/registry.mjs'
 import { extractCodes, buildStockInputs, signalsToInputsV2 } from '../../adapters/stock-inputs.mjs'
 import { loadBaselines, thresholdsFromBaselines } from '../../lib/yijing/baselines.mjs'
@@ -215,6 +215,9 @@ function compactQuad(quad, maxHexes = 4) {
     : null
   return {
     ...hexes,
+    // v0.9.7：基线画像透出（compactQuad 此前丢弃整个 structure，用户无从知道卦象基于哪张基线、
+    // 更无法看出是合成基线 —— 与「诚实披露」冲突）。合成基线会带 synthetic=true 供调用方提示。
+    baseline: (quad && quad.structure && quad.structure.baseline) || null,
     consistency: c.consensus
       ? '四卦同象'
       : `分歧 ${c.distinctNames} 种卦象${d ? `（${d.pattern_label}，严重度 ${d.severity}）` : '（建议人工复核）'}`,
@@ -256,10 +259,12 @@ export async function runYijingDivine(args = {}, config = {}) {
   const dailyQuota = checkDivineQuota(auth, config)
 
   const matter = args.matter || '(未提供决策事项)'
-  let scriptArg = args.script
+  // v0.9.7：未显式指定剧本时解析 DEFAULT_SCRIPT_ID（1296 v2），而非硬编码 legacy 384。
+  // 显式 script_id='motor-design' 仍可取回 384，保证可回滚。
+  let scriptArg = args.script || DEFAULT_SCRIPT_ID
   if (typeof scriptArg === 'string') {
     const obj = getBuiltinScript(scriptArg) || loadCustomScript(scriptArg)
-    scriptArg = obj || config.defaultScript || 'motor-design'
+    scriptArg = obj || config.defaultScript || DEFAULT_SCRIPT_ID
   }
   const effectiveConfig = buildEffectiveConfig(config, args.model)
 
@@ -416,7 +421,7 @@ export async function runYijingDivine(args = {}, config = {}) {
     }
   }
 
-  const result = await evaluate(matter, scriptObj || 'motor-design', {
+  const result = await evaluate(matter, scriptObj || DEFAULT_SCRIPT_ID, {
     inputs,
     hexThresholds,
     baselines: stratumBaselines || undefined,
@@ -490,7 +495,7 @@ export async function runYijingDivine(args = {}, config = {}) {
   }
   let nextAction = null
   if (degradedReasons.length) {
-    const sid = (scriptObj && scriptObj.script_id) || (scriptArg && scriptArg.script_id) || 'motor-design'
+    const sid = (scriptObj && scriptObj.script_id) || (scriptArg && scriptArg.script_id) || DEFAULT_SCRIPT_ID
     nextAction = {
       reason: degradedReasons.join('；') + '，结论由缺值兜底/降级产生，不得当作真实研判',
       remedy: {

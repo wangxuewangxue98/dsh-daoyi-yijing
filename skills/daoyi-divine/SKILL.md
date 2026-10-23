@@ -3,7 +3,7 @@ name: daoyi-divine
 description: 道一-易经推演 决策辅助技能：把任意决策事项套入六层推演框架（384爻→64卦→8宫→四象→三才→两仪→太极），输出可定/否定结论与易经风格研判。当用户要求推演/测算/评估某事项成功率、吉凶、涨跌，或提及万事决/易经推演/道一时使用。Use when the user asks for structured decision review, divination-style evaluation, or mentions 万事决 / 道一.
 whenToUse: 用户提出决策研判需求（推演/测算/评估成功率/吉凶/涨跌/可行性）、提及「万事决」「易经推演」「道一」，或需要对电机电磁设计/股票趋势/商业成功率做结构化评审时加载。
 metadata:
-  version: 0.9.6
+  version: 0.9.7
 user-invocable: true
 disable-model-invocation: false
 ---
@@ -146,6 +146,8 @@ L5/L6/L7 则是「分解粒度」：由 8 业务域拆到 64 子域再拆到 384
   `model` 可按调用覆盖模型（厂商 id / 自定义模型 name / session）；
   `symbols`（股票代码，多个取第一个，也可省略自动从 matter 提取）在 stock-trend 下触发**自动拉行情**；
   `hexEncoding` 控制卦象阈值来源（`auto`/`baseline`/`absolute`）；
+  ⚠️ **域粒度（宫级自评）输入下默认走绝对 0.5**，基线**不会**自动套用——
+  要"相对参照系"口径的生产级卦象，须显式传 `hexEncoding:'baseline'`（见下「卦象阈值口径」）；
   `llmLevel`（仅 stock-trend-v2）：`L2`/`L3` LLM 子域级补分，默认走用户会话模型计费；
   `fineMap`（仅 stock-trend-v2，默认 true）：规则→子域名精映射 P2。
 - `yijing_factor_prompt(matter, script?)`：生成八宫打分表 prompt（L1→L7 拆解用）。
@@ -154,6 +156,19 @@ L5/L6/L7 则是「分解粒度」：由 8 业务域拆到 64 子域再拆到 384
 - `yijing_script_load(script_json)`：加载自定义剧本（JSON）。
 - `yijing_report(matter, script?, inputs?, model?)`：生成详细报告并回灌 `yijing_gray_logs/`。
 - `yijing_model_list()`：列出可选模型（6 厂商预设 + 自定义清单 + session）、当前选择与今日 LLM 额度快照。
+
+### 卦象阈值口径（v0.9.7：基线为 opt-in，非 default-on）
+| 口径 | 触发方式 | 语义 | 适用 |
+|---|---|---|---|
+| 绝对 0.5 | **默认**（域粒度输入） | 每爻 = "自评分是否及格"；保留方案内六方面梯度 | 自查、绝对达标判定 |
+| 分位 p50 | 显式 `hexEncoding:'baseline'` | 每爻 = "相对参照系偏强/偏弱"；样本集满熵 | 跨方案横向比较、生产级卦象 |
+
+- 返回体可审计：`quad_hexagram.baseline`（基线画像，含 `synthetic` / `sample_size` / `distribution`）+
+  `hex_encoding.source` 与 `hex_encoding.baseline_used`。
+- 股票路径（有行情、走 quote）不受此限：L390 起 `args.hexEncoding !== 'absolute'` 即自动用基线/分层阈值。
+- **motor-design-v2 当前基线为合成参照系**（uniform U(0.05,0.95)，n=600），可保证满熵但**不保证参照系无偏**；
+  积累真实方案样本后重算：`node scripts/calibrate_motor_baselines.mjs --inputs samples.json`（无需改代码）。
+  届时再评估把默认翻为基线（方案见 `docs/卦象实测-v0.9.7-motor-design-v2四连卦.md` §5.5）。
 
 ### LLM 批量补分与并发（v0.9.0）
 - **并发对 LLM 段无效**：`runLlmScoring` 串行逐 prompt 过全局速率门（默认 10/min），
@@ -182,7 +197,12 @@ L5/L6/L7 则是「分解粒度」：由 8 业务域拆到 64 子域再拆到 384
 > 若在那台电脑上仍停留在 0.9.0，升级到 0.9.1 即可；也可跑 `node scripts/diagnose_install.mjs` 自检。
 
 ## 内置剧本
-- `motor-design`：电机电磁设计·万事决（真实 384 检查点，226 活跃 / 158 NA）。
+- `motor-design-v2`：电机电磁设计·1296 四层四连卦（6 域 × 6 分域 × 6 子域 × 6 方面，8 位 id）。
+  **v0.9.7 起为默认剧本**；六域 = EM 电磁（已吸收 EF 效率能耗）/ TH 热管理 / ME 机械 / MT 材料 /
+  EC 电气控制（新著）/ CM 成本·制造·可靠。活跃 1038 / NA 258 / 强关联 124。
+  四连卦：免费档 3 卦（锁第四维·爻位卦），收费/plus 4 卦全开。
+- `motor-design`：电机电磁设计·万事决（legacy 384 检查点，226 活跃 / 158 NA）。
+  保留可回滚：显式 `script:'motor-design'` 仍可取回；其 id 为 7 位 `EM01C01`，**不产四连卦**（`quad_hexagram=null`）。
 - `stock-trend`：股票趋势研判·万事决（8 股票分析域 × 64 子域 × 384 爻）。
 - `stock-trend-v2`：股票趋势研判·1296 四层（6 域 × 6 分域 × 6 子域 × 6 aspect，8 位 id；
   默认不启用，显式指定开启；支持 `llmLevel`/`fineMap`）。

@@ -149,7 +149,10 @@ function ok(cond, msg) {
   const fpStock = runYijingFactorPrompt({ matter: '贵州茅台本周涨跌', script: 'stock-trend' }, {})
   ok(fpStock.domains.map((d) => d.code).join(',') === 'JB,JS,ZJ,XX,HY,HG,GZ,FX', '股票剧本宫码正确')
   const fpDefault = runYijingFactorPrompt({ matter: 'x' }, {})
-  ok(fpDefault.script_id === 'motor-design', '缺省剧本 motor-design')
+  // v0.9.7：缺省剧本切到 1296 四层 v2（与 yijing_divine 同源，避免打分模板与回填口径脱节）
+  ok(fpDefault.script_id === 'motor-design-v2', '缺省剧本 motor-design-v2')
+  const fpLegacy = runYijingFactorPrompt({ matter: 'x', script: 'motor-design' }, {})
+  ok(fpLegacy.script_id === 'motor-design', '显式指定仍可取回 legacy 384')
 }
 
 // ── 7. yijing_divine 的 inputs 三级来源 + unmatched 告警 ──

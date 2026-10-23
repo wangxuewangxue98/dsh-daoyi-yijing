@@ -1,7 +1,7 @@
 // report.mjs — 工具 yijing_report（详细推演报告，文件交接）
 import { mkdirSync, writeFileSync, existsSync } from 'node:fs'
 import { evaluate } from '../../lib/yijing/reviewer.mjs'
-import { getBuiltinScript } from '../../lib/yijing/checkpoints.mjs'
+import { getBuiltinScript, DEFAULT_SCRIPT_ID } from '../../lib/yijing/checkpoints.mjs'
 import { loadCustomScript } from '../../lib/yijing/registry.mjs'
 import { buildEffectiveConfig } from './divine.mjs'
 import { quadText } from '../../lib/yijing/quad-hexagram.mjs'
@@ -65,9 +65,9 @@ export async function runYijingReport(args = {}, config = {}, writeToDisk = fals
   const scriptArg = args.script
   let script = scriptArg
   if (typeof script === 'string') {
-    script = getBuiltinScript(script) || loadCustomScript(script) || config.defaultScript || 'motor-design'
+    script = getBuiltinScript(script) || loadCustomScript(script) || config.defaultScript || DEFAULT_SCRIPT_ID
   }
-  const result = await evaluate(args.matter || '(未提供)', script || 'motor-design', {
+  const result = await evaluate(args.matter || '(未提供)', script || DEFAULT_SCRIPT_ID, {
     inputs: args.inputs || {},
     reportStyle: args.reportStyle || config.reportStyle || 'classic',
     config: buildEffectiveConfig(config, args.model),

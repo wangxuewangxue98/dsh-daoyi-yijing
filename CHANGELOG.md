@@ -1,5 +1,79 @@
 # CHANGELOG
 
+## 0.9.7 (unreleased) — motor-design 1296 四连卦（路径 A-β / X2 方面轴）：收费档真正解锁第四维
+
+> 依据：`docs/重构方案-路径Aβ-motor-design-1296完整充实.md`（用户拍板 6 项：X2 方面轴 / 六域 EM·TH·ME·MT·EC·CM / 默认系数 / 直接替换 / 基线暂缓 / 0.9.7）
+> **追加（同版本）**：用户裁决「先补基线再一起发」→ 已补 `motor-design-v2` 卦象编码基线，见 §五。
+> 目标达成：**motor-design 由「8×8×6=384 清单、四连卦恒 null」升级为「6×6×6×6=1296 四层四连卦」，免费档 3 卦(216)、收费/plus 档 4 卦(1296)。**
+
+### 一、新剧本 `motor-design-v2`（1296）
+- 结构：6 域 × 6 分域 × 6 检查 × 6 方面 = **1296**；id 8 位（`EM010203`）→ `structureModeOf()` 判为 `'v2'`，四连卦不再为 null。
+- 六域 **EM 电磁 / TH 热管理 / ME 机械 / MT 材料 / EC 电气控制 / CM 成本·制造·可靠**。
+- **EF 效率能耗并入 EM**（损耗效率、能效密度分域）；**RELIAB 并入 CM**；**EC 电气控制为 v0.9.7 新著 36 项**（驱动拓扑/控制策略/保护安全/电气裕度/EMC 接地/传感诊断）。
+- 生成器 `scripts/gen_motor_design_v2.mjs`（归并表 + 方面矩阵 + EC 新著集中可维护，禁止手改产物）。
+- 统计：1296 总格 / 活跃 1038 / NA 258 / `is_strong` 124。
+
+### 二、X2 六方面（第四轴 xi = 爻位卦）
+`达标性(01) · 裕度(02) · 趋势(03) · 确定性(04) · 安全边际(05) · 代价(06)`
+- **xi=01 达标性阈值与 legacy 384 逐位一致**（180/180 校验通过）→ 基格保真、零语义漂移。
+- xi=02..06 为同一指标的阈值收窄变体（tighten 越大越严），**按域定制系数矩阵**，且刻意非单调。
+- `is_strong` **仅 xi=01 保留** → 防止强关联否决权被放大 6 倍。
+
+### 三、引擎补丁（向后兼容，零回归）
+- `mapping.mjs judgeYinYang` 的 domain 分支新增 `cp.norm_threshold` 支持。
+  - **根因**：原实现硬编码 `value >= 0.5`，若六方面都走它 → 同判据 → **卦④恒阳（坍缩）**，收费档解锁的第四维名存实亡。
+  - 未声明该字段的旧检查点仍走 0.5，**行为逐位不变**。
+- 双轨判据：`threshold`（工程量纲，checkpoint 粒度）+ `norm_threshold`（0~1，domain 粒度），两轨同构。
+
+### 四、默认剧本切换（可回滚）
+- `DEFAULT_SCRIPT_ID` → `motor-design-v2`；`index.mjs Config.defaultScript` 默认同步。
+- `divine` / `factor-prompt` / `report` / `selfcheck` 四处 fallback 统一改为 `DEFAULT_SCRIPT_ID`
+  （此前 factor-prompt 仍指向 legacy 384，会导致打分模板给 8 域宫码、回填 6 域不匹配的口径脱节）。
+- **legacy 384 未注销**，`script_id='motor-design'` 仍可取回 → 可回滚、既有断言零回归。
+
+### 五、验证
+- 新增 `scripts/test_motor_design_v2.mjs` **41 项全通过**（结构/归并/保真/方面分化/门控/卦④不坍缩/legacy 回滚）。
+- **卦④不坍缩**：阳数随输入变化 `[0,0,1,4,6,6,6]`；混合输入爻序 `[1,1,1,1,0,1]` **非单调**（六方面严格度按域错开生效）。
+- 全量 **14 套件零失败**（verify / v094 67 / v093 24 / v092 11 / stock_inputs 81 / quad / phase12 18 / license 30 / quota 11 / **v2 41** / **baselines 35** / runtime / stratum / verdict_grade）。
+
+### 六、卦象编码基线（用户裁决「先补基线再一起发」，同版本补做）
+- 新增 `lib/yijing/baselines-motor-v2.json`（n=600，seed=20261024，可复现）与校准脚本 `scripts/calibrate_motor_baselines.mjs`。
+- 引擎侧零改动：经 `baselines.mjs` 的 `SCRIPT_BASELINE_FILES` 注册 `motor-design-v2` 后，`evaluate()` 自动 `loadBaselines()` 生效。
+  ⚠️ 注意：注册只保证「引擎可取到基线」，**不等于交付路径默认使用它**（见下方「交付口径决定」）。
+- **阈值由绝对 0.5 换成分位 p50**：卦② `0.333~0.378`、卦④ `0.514/0.451/0.410/0.341/0.208/0.243`（六值互异，方面梯度保留）。
+- **修正验收口径**：满熵指「样本集上约 50% 判阳」，非「单个方案不全阳」。实测非退化爻 100%(23/23) 落在 35%~65%，全体均值 **48.7%**；换偏低分布（漂移）下 0.33~0.59，无爻退化为恒阳/恒阴。
+- 新增测试 `scripts/test_motor_baselines.mjs` **35 项全通过**。
+
+#### 两处新发现的缺陷（已修）
+1. **离散台阶退化（股票侧从未暴露）**：电机阳率为 k/N 离散值，某组过半样本为 0 时 p50=0，而判据是 `value >= threshold` → 写阈值 0 会导致该爻 **100% 判阳**，比绝对 0.5 更糟。已加退化保护：p50 为 0 时提至「最小正观测值」并标 `degenerate=zero-median`（本次命中 `di.CM`）。
+2. **基线画像被丢弃**：`compactQuad` 会丢弃整个 `structure`，而 baseline 画像挂在 `structure` 上 → 用户拿不到「用的是哪张基线」。已在紧凑输出透出 `quad_hexagram.baseline`。
+
+#### 诚实披露（重要）
+- 股票基线来自 400 只**真实标的行情**；电机侧**暂无真实方案样本集**，本基线基于**合成样本**（uniform U(0.05,0.95) 最大熵先验）。
+- 分位阈值保证**满熵**，但**不保证参照系无偏**；语义是「相对合成参照系偏强/偏弱」，非「相对行业真实分布」。
+- 已在 `baselineMetaOf` 输出 `source=synthetic` / `synthetic=true` / `distribution`，随每次推演结果透出，用户可审计。
+- 真实样本积累后：`node scripts/calibrate_motor_baselines.mjs --inputs samples.json` 直接替换重算（接口已留）。
+
+#### 交付口径决定（用户裁决：走 C — 保持 opt-in，真实样本到位后再翻默认）
+- 实测同一输入在 `runYijingDivine` 上：不传 `hexEncoding` → `source=absolute, baseline_used=false`（卦④ 火天大有 `111101`）；
+  显式 `hexEncoding:'baseline'` → `source=baseline, baseline_used=true`（卦④ 乾为天 `111111`）。
+- 根因：`divine.mjs` L281 `let hexEncoding='absolute'`；L415 `else if (hasDomainInputs && args.hexEncoding === 'baseline')`
+  —— 注释原文「LLM/手工宫级打分语义为『绝对自评』→ 默认不走市场基线；显式要求时才用」。
+- **决定：不改动判定逻辑**。合成参照系不宜静默成为默认（会让所有用户的卦象去比一个虚构人群）。
+  生产级卦象由调用方显式 `hexEncoding:'baseline'` 取得；等真实方案样本重算基线后，再评估把默认翻为基线（方案 A）。
+- 文档侧已同步：技能 `SKILL.md` 新增「卦象阈值口径」对照表与可审计字段说明（`quad_hexagram.baseline`、`hex_encoding.baseline_used`）；
+  实测报告新增 §5.5。
+
+### 七、待办（未含于本版本）
+- **卦②③的「爻间相关性坍缩」未根治**：已出方案 `docs/方案-卦②③相关性坍缩-分组轴重构.md`。
+  根因精确到：检查点阴阳仅为 `(domain, xi)` 的函数、与 si/ci 无关 ⇒ 卦②六爻恒等（理论 2 种卦，实测 92% 挤在乾/坤）；
+  故「重算基线 / 改阈值 / 换聚合函数 / 换分组轴」均无效，须让检查点取值或阈值在 si/ci 方向产生分化。
+- **卦②③的「爻间相关性坍缩」未根治**：基线只调单爻阈值，解不开六爻同涨同跌。样本集上卦② 92% 挤在乾/坤两极、卦③仅 4 种卦。根因是「跨域平均」的分组结构，需改分组轴（如域内中心化去相关）才能根治，属剧本重构，建议单独立项。
+- **趋势/代价两方面为机器建议口径**：现以阈值严格度代理，真实时序趋势与成本代价需工程著写后替换（剧本 `aspect_plan.notes` 已标注）。
+- Phase 3 后端（台账/口令 tier）、Phase 4 管理端、Phase 5 交易闭环仍未实施。
+
+---
+
 ## 0.9.6 (unreleased) — P1 板块趋势强度门控：机制落地 + 负面回测结论（默认关闭）
 
 > 依据：v0.9.5 趋势门多周滚动回测终评（output/道一易经-趋势门多周滚动回测终评-20261023.md）

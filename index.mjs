@@ -37,7 +37,7 @@ export const inject = ['tools']
 
 export const Config = Schema.object({
   // ---- 剧本 ----
-  defaultScript: Schema.string().default('motor-design').description('默认决策剧本 id（motor-design=电机电磁设计·万事决 / stock-trend=股票趋势研判 / commercial=商业成功率）'),
+  defaultScript: Schema.string().default('motor-design-v2').description('默认决策剧本 id（motor-design-v2=电机设计·1296 四层四连卦 v2[默认] / motor-design=legacy 384 清单 / stock-trend=股票趋势研判 / commercial=商业成功率）'),
   allowCustomScript: Schema.boolean().default(true).description('允许 JSON 自定义剧本'),
   strongVetoEnabled: Schema.boolean().default(true).description('强关联一票否决（引擎灵魂，默认开）'),
   reportStyle: Schema.union(['classic', 'plain']).default('classic')
