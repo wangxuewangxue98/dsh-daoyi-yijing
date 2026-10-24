@@ -29,6 +29,8 @@
   "test:v2": "node scripts/test_motor_design_v2.mjs",
   "test:baselines": "node scripts/test_motor_baselines.mjs",
   "test:types": "node scripts/test_motor_design_types.mjs",
+  "test:collapse": "node scripts/test_motor_collapse.mjs",
+  "gen:shape": "node scripts/gen_shape_prior.mjs --amp 0.12 --mode separable",
   "gen:types": "node scripts/gen_motor_design_types.mjs --stats",
   "gen:v2": "node scripts/gen_motor_design_v2.mjs --stats",
   "calib:motor": "node scripts/calibrate_motor_baselines.mjs --n 600 --seed 20261024"
