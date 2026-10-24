@@ -3,7 +3,7 @@ name: daoyi-divine
 description: 道一-易经推演 决策辅助技能：把任意决策事项套入六层推演框架（384爻→64卦→8宫→四象→三才→两仪→太极），输出可定/否定结论与易经风格研判。当用户要求推演/测算/评估某事项成功率、吉凶、涨跌，或提及万事决/易经推演/道一时使用。Use when the user asks for structured decision review, divination-style evaluation, or mentions 万事决 / 道一.
 whenToUse: 用户提出决策研判需求（推演/测算/评估成功率/吉凶/涨跌/可行性）、提及「万事决」「易经推演」「道一」，或需要对电机电磁设计/股票趋势/商业成功率做结构化评审时加载。
 metadata:
-  version: 0.9.7
+  version: 0.9.8
 user-invocable: true
 disable-model-invocation: false
 ---
@@ -201,6 +201,12 @@ L5/L6/L7 则是「分解粒度」：由 8 业务域拆到 64 子域再拆到 384
   **v0.9.7 起为默认剧本**；六域 = EM 电磁（已吸收 EF 效率能耗）/ TH 热管理 / ME 机械 / MT 材料 /
   EC 电气控制（新著）/ CM 成本·制造·可靠。活跃 1038 / NA 258 / 强关联 124。
   四连卦：免费档 3 卦（锁第四维·爻位卦），收费/plus 4 卦全开。
+- `motor-design-async`：异步电动机方案评审·1296 四层（v0.9.8，按电机类型细分）。
+  修正 v2 口径错配：无永磁体/退磁，MT01=转子导条，EM06=转子参数与功率因数（含转差率/转子电阻/转子温升）。
+  活跃 1056 / NA 240 / 强关联 120。
+- `motor-design-pmsm`：永磁同步电动机方案评审·1296 四层（v0.9.8，按电机类型细分）。
+  MT01=永磁体（Br/Hc/温度系数），EM06=磁钢工作点与功率因数（含不可逆退磁裕度），CM05 含磁体寿命。
+  活跃 1056 / NA 240 / 强关联 124。
 - `motor-design`：电机电磁设计·万事决（legacy 384 检查点，226 活跃 / 158 NA）。
   保留可回滚：显式 `script:'motor-design'` 仍可取回；其 id 为 7 位 `EM01C01`，**不产四连卦**（`quad_hexagram=null`）。
 - `stock-trend`：股票趋势研判·万事决（8 股票分析域 × 64 子域 × 384 爻）。
