@@ -5,6 +5,7 @@ import { getBuiltinScript, DEFAULT_SCRIPT_ID } from '../../lib/yijing/checkpoint
 import { loadCustomScript } from '../../lib/yijing/registry.mjs'
 import { buildEffectiveConfig } from './divine.mjs'
 import { quadText } from '../../lib/yijing/quad-hexagram.mjs'
+import { buildDisclosure } from '../../lib/yijing/disclosure.mjs'
 
 export const TOOL_PARAMS = {
   matter: { type: 'string', description: '决策事项（同 yijing_divine）' },
@@ -57,6 +58,61 @@ function formatReport(result) {
   if (result.quad_hexagram && result.quad_hexagram.hexes) {
     lines.push(quadText(result.quad_hexagram)) // 四连卦（stock-trend 型剧本；其他剧本 null 不出段）
   }
+  // v0.9.9 G1/G5：本卦→变卦转化谱（顺序证据，可审计；不参与 verdict 链）
+  if (result.hexagram && result.hexagram.hexagram_sequence) {
+    const s = result.hexagram.hexagram_sequence
+    if (s.to_name) {
+      lines.push(
+        `【转化谱】${result.hexagram.name}(先天序 ${s.from_idx}) → ${s.to_name}(先天序 ${s.to_idx})` +
+          `｜单爻翻 ${s.flipped_yaos.map((y) => y + 1).join(',')}｜汉明 ${s.hamming}｜` +
+          (s.adjacent ? '先天序相邻' : '先天序跳变（卦变与数值序是两套规则）') +
+          (s.transit_tone ? `｜卦义迁移 ${s.transit_tone.from}→${s.transit_tone.to}（诊断量）` : ''),
+      )
+    }
+  }
+  // v0.9.9 G7：未进卦的旁证域显式标注（只参与 verdict，不参与卦象）
+  if (result.hexagram && Array.isArray(result.hexagram.excluded_domains) && result.hexagram.excluded_domains.length) {
+    lines.push(
+      '【旁证域】' + result.hexagram.excluded_domains.map((d) => `${d.code}(${d.name})`).join('、') +
+        ' —— 未进卦（六爻仅 6 域），只参与 verdict 聚合',
+    )
+  }
+  // v0.9.9 G4：呈现层披露块（固定文案、可审计；CONTRACT.md 不变式 2）
+  const shapeSource = result.shape_profile && result.shape_profile.enabled ? result.shape_profile.source : null
+  for (const l of buildDisclosure({ shapeSource })) lines.push(l)
+  // v0.9.10 C 系列：信息量审计 / 冗余校验位 / 传感器精度 / 庚帖（全部加性审计段，不参与 verdict 链）
+  if (result.info_audit) {
+    const a = result.info_audit
+    lines.push(
+      `【信息量审计】表面 ${a.surface_bits} bits / 有效 ${a.effective_bits} bits` +
+        `（检查点级直接取值 ${a.inputs.checkpoint_direct} + 宫级广播 ${a.inputs.domain_broadcast_domains.length} 域` +
+        `${a.inputs.domain_broadcast_domains.length ? `：${a.inputs.domain_broadcast_domains.join('/')}` : ''}；NA/缺值 ${a.inputs.na + a.inputs.missing_or_abstain}）` +
+        (a.quad_realized_names != null ? `；四连卦 realized 卦种 ${a.quad_realized_names}/4` : '') +
+        ' —— 真信息量可算：有效比特才是本次推演的承载量，表面字段数不等于信息量',
+    )
+  }
+  if (result.redundancy_checks) {
+    const rc = result.redundancy_checks
+    lines.push(
+      `【冗余校验】四卦同源投影=${rc.quad_projection}｜tone-verdict 双轨=${rc.tone_verdict_track}` +
+        `｜阳数-verdict 一致性=${rc.yao_verdict_consistency}（卦①阳 ${rc.yang_count}/6）` +
+        (rc.note ? ` —— ${rc.note}` : '') +
+        ' —— 冗余不是浪费，是自查能力；告警不推翻 verdict（CONTRACT 不变式 1）',
+    )
+  }
+  if (result.sensor_precision) {
+    const sp = result.sensor_precision
+    const my = sp.hex_marginal_yaos || []
+    lines.push(
+      `【传感器精度】宫级 ±${sp.declared.domain} / 检查点级 ±${sp.declared.checkpoint}` +
+        `；弱判定爻 ${my.length} 个` +
+        (my.length
+          ? `：${my.map((m) => `${m.yao}爻${m.code}(距阈 ${m.gap})`).join('、')}（在输入噪声内，阴阳为弱判定）`
+          : '') +
+        `；检查点级 marginal ${sp.checkpoint_marginal_count} 个`,
+    )
+  }
+  if (result.compact_code) lines.push('【庚帖】' + result.compact_code + '（一行定长传输串：可张贴/可 grep/可作 golden 二级索引）')
   lines.push('【结论文案】\n' + result.conclusion_text)
   return lines.join('\n')
 }

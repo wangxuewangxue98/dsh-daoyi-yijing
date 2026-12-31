@@ -1,6 +1,6 @@
 {
   "name": "dsh-daoyi-yijing",
-  "version": "0.9.8",
+  "version": "0.9.10",
   "type": "module",
   "main": "./index.mjs",
   "exports": {

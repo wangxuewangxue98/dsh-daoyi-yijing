@@ -2231,6 +2231,145 @@
       }
     ],
     "entropy_note": "每爻阳率越接近 0.5，该爻信息量越大（满熵）；偏离越大越接近冻结",
-    "disclaimer": "易学框架下的结构化研判，不构成投资建议"
+    "disclaimer": "易学框架下的结构化研判，不构成投资建议",
+    "migration": {
+      "from_version": "2026-10-22T14:36:17.348Z",
+      "to_version": "2026-10-23T14:37:19.612Z",
+      "method": "golden_cases 冻结信号（54 只）离线重放；旧/新基线 p50 阈值表各解一次卦（先天序定方向）",
+      "n": 54,
+      "hexagram_moves": 46,
+      "move_rate": 0.8519,
+      "move_direction": {
+        "up": 2,
+        "down": 44,
+        "same_idx_flip": 0
+      },
+      "verdict_flips": 0,
+      "yang_mean_old": 4.3704,
+      "yang_mean_new": 3.3889,
+      "sample_moves": [
+        {
+          "name": "建设银行",
+          "code": "601939",
+          "from": "天泽履",
+          "to": "乾为天",
+          "from_idx": 55,
+          "to_idx": 63,
+          "direction": "up",
+          "hamming": 1
+        },
+        {
+          "name": "交通银行",
+          "code": "601328",
+          "from": "天泽履",
+          "to": "天风姤",
+          "from_idx": 55,
+          "to_idx": 31,
+          "direction": "down",
+          "hamming": 2
+        },
+        {
+          "name": "邮储银行",
+          "code": "601658",
+          "from": "乾为天",
+          "to": "泽风大过",
+          "from_idx": 63,
+          "to_idx": 30,
+          "direction": "down",
+          "hamming": 2
+        },
+        {
+          "name": "招商银行",
+          "code": "600036",
+          "from": "天泽履",
+          "to": "天风姤",
+          "from_idx": 55,
+          "to_idx": 31,
+          "direction": "down",
+          "hamming": 2
+        },
+        {
+          "name": "平安银行",
+          "code": "000001",
+          "from": "乾为天",
+          "to": "泽风大过",
+          "from_idx": 63,
+          "to_idx": 30,
+          "direction": "down",
+          "hamming": 2
+        },
+        {
+          "name": "民生银行",
+          "code": "600016",
+          "from": "乾为天",
+          "to": "泽山咸",
+          "from_idx": 63,
+          "to_idx": 14,
+          "direction": "down",
+          "hamming": 3
+        },
+        {
+          "name": "光大银行",
+          "code": "601818",
+          "from": "乾为天",
+          "to": "泽山咸",
+          "from_idx": 63,
+          "to_idx": 14,
+          "direction": "down",
+          "hamming": 3
+        },
+        {
+          "name": "瑞丰银行",
+          "code": "601528",
+          "from": "泽天夬",
+          "to": "泽山咸",
+          "from_idx": 62,
+          "to_idx": 14,
+          "direction": "down",
+          "hamming": 2
+        },
+        {
+          "name": "兰州银行",
+          "code": "001227",
+          "from": "泽天夬",
+          "to": "泽山咸",
+          "from_idx": 62,
+          "to_idx": 14,
+          "direction": "down",
+          "hamming": 2
+        },
+        {
+          "name": "洛阳钼业",
+          "code": "603993",
+          "from": "风天小畜",
+          "to": "巽为风",
+          "from_idx": 59,
+          "to_idx": 27,
+          "direction": "down",
+          "hamming": 1
+        },
+        {
+          "name": "紫金矿业",
+          "code": "601899",
+          "from": "巽为风",
+          "to": "水风井",
+          "from_idx": 27,
+          "to_idx": 26,
+          "direction": "down",
+          "hamming": 1
+        },
+        {
+          "name": "江西铜业",
+          "code": "600362",
+          "from": "风泽中孚",
+          "to": "水山蹇",
+          "from_idx": 51,
+          "to_idx": 10,
+          "direction": "down",
+          "hamming": 4
+        }
+      ],
+      "note": "v0.9.5 重校准（JS p50 0.80→0.70 等）欠账补录（v0.9.10 C6 码表迁移协议）：换码表时的利簋校验：换卦数/方向分布/verdict 翻面/卦①阳数均值漂移全部可审计（C6）；方法=golden_cases 54 只冻结信号离线重放，旧表（git 82ae2ed）与现行表 p50 各解一次卦"
+    }
   }
 }

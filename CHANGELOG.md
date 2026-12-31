@@ -1,5 +1,109 @@
 # CHANGELOG
 
+## 0.9.10 (2026-12-31) — C1–C7：《八字：一千年前的一次有损压缩》压缩五问落地
+
+> 依据：`output/道一易经-插件压缩五问评价与改进方案-20261231.md`（压缩五问体检，用户整批授权 C1–C7）。
+> 主线：视频钉死的方法论——**「真信息量可算」「冗余就是校验」「粒度决定用途」「采样精度不超过传感器精度」**——
+> 做成引擎级审计字段与回归断言；全部为**加性审计字段**，不参与 verdict 链（CONTRACT.md 不变式 1），
+> golden replay 54/54 逐股一致（零回归实证）。
+
+### C1 · 有效信息量审计（新增 `lib/yijing/info-audit.mjs`）
+- `info_audit{surface_bits, effective_bits, inputs{checkpoint_direct, domain_broadcast_*}, broadcast_collapsed}`：
+  表面比特=检查点总数（384/1296）；有效比特=检查点级真实取值数 + 宫级广播域数（广播域内 si/ci/xi
+  为宫值的确定函数，不贡献独立信息——v0.9.7 卦②③坍缩的信息论根因第一次有了显式度量）。
+- 宫级广播：表面 384 → 有效 8 bits；检查点级直接取值：有效=检查点数。verify 场景 J 双向断言。
+- 用途：R5 learned shape / 坍缩治理的统一度量器——「learned 版有效比特 ≥ synthetic 版」可直接作回归断言。
+
+### C2 · 冗余校验位正名 + 阳数-verdict 一致性门
+- 输出 `redundancy_checks{yao_verdict_consistency: pass|skip|fail, yang_count, quad_projection, ...}`：
+  阳≥5 而 verdict=不可行（非否决/非数据不足）→ `fail` 告警，**不推翻 verdict**（不变式 1）；
+  否决样例 `skip`（verdict 由规则主导，阳数无诊断意义）。
+- 「多出来的两个字是校验位而非信息位」——插件早已是校验结构（四卦同源投影/双轨 tone/basis_guard），
+  本项给它**显式名字与统一出口**。
+
+### C3 · 传感器精度声明（剧本级 `sensor_precision`）
+- 缺省 `{domain: 0.05, checkpoint: 0}`（LLM 自评噪声带宽 ±0.05 是 swingBand 0.08 的自白；行情规则值噪声 0）；
+  `stock-trend-v2.mjs` 显式声明 `{domain: 0.05, checkpoint: 0}`。
+- 输出 `sensor_precision{declared, checkpoint_marginal_count, hex_marginal_yaos}`：
+  marginal = |值−阈值| ≤ 精度 → 该判定落在输入噪声内，阴阳为**弱判定**（加性标注，不改阴阳）。
+- **修正**：爻级 marginal 用域广播**原始值**距阈（域分是阳率，`{EM:0.52}` 阳率=1，
+  拿阳率比阈会把 0.02 贴线误读成远离）；检查点级直接取值的域不做爻级 marginal（已由 checkpoint 级覆盖）。
+
+### C5 · 分桶同伴数（粒度纪律：分桶标签 ≠ 身份证）
+- `divine_batch_stocks.mjs` 输出 `bucket{peers, share}`：批内同（卦, verdict）桶计数/占比——
+  「每一卦都有大量同伴」向用户显式呈现（对应视频：每个时辰 1800 人共用）。
+
+### C6 · 码表迁移协议（换基线 = 换码表，必须留迁移谱）
+- 新增 `lib/yijing/baseline-migration.mjs`（`computeMigration` 纯函数：换卦数/方向/verdict 翻面/样本级明细）
+  + `scripts/baseline_migration_report.mjs`（CLI：旧表 vs 新表，golden 冻结信号离线重放对照）。
+- **v0.9.5 欠账补录**：从 git（82ae2ed）取重校准前旧基线，54 只冻结信号重放出迁移谱
+  （384 表 49/54 换卦全向下、v2 表 46/54、verdict 翻面 0），回填两份现行基线 `meta.migration`。
+- 校准脚本接线：今后基线重校准强制产出迁移谱并写入 `meta.migration`。
+
+### C4 · 庚帖（定长传输格式，新增 `lib/yijing/compact-code.mjs`）
+- `DJY|版本|剧本|verdict|卦象(先天序)|口径|覆盖|hash8` 一行定长串（对应视频「定长好传输」）；
+  divine 紧凑输出携带 `compact_code`；同输入两次推演同一串（跨会话可复现，verify 断言）。
+
+### C7 · 字段三态（active / deprecated / removed）
+- `fieldStatusOf(script)`：legacy `motor-design` → `deprecated`（successor=motor-design-v2，kept_for=rollback，
+  **保留=回滚**）；v2 及全部活跃剧本 → `active`；script-list / factor-prompt 对 legacy 打标
+  （活跃路线明示，deprecated 标注不进默认打分 prompt 正文）。
+
+### 验收
+- `npm run verify`：场景 A–J 全 PASS（新增场景 J = C1–C7 十七项断言），golden replay 54/54 逐股一致。
+- test_hexagram / texts(19) / encoding(15) / v094(67) / v2(41) / baselines(35) / types(36) / collapse(15) 全绿；
+  R5 collapse 指标逐位不变（有效信息审计不触碰编码链）。
+
+---
+
+## 0.9.9 (2026-12-31) — G1–G7：《先天卦图与二进制》方法论落地（边界/顺序/披露/契约）
+
+> 依据：`output/道一易经-插件分层评价与改进方案-20261231.md`（五层对照评价，用户整批授权 G1–G7）。
+> 主线：把视频钉死的负结论——**「对上的是结构，不说明做过运算」「数值加一 ≠ 单爻翻转」**——
+> 固化进代码、呈现与回归门；全部为**加性改动**，verdict 链零回归（golden replay 54/54）。
+
+### G1 · 边界层转化谱（新增 `lib/yijing/hexagram-sequence.mjs`）
+- `hammingOfYaos`（汉明距离）/ `isAdjacentInHexOrder`（先天序相邻）/ `allYaoFlipSpectrum`（6 爻全量翻转谱）/
+  `resolveHexagramSequence`（主入口：from/to 先天序、direction up/down/jump、transit_tone、transit_jump）。
+- `movingYao` 保留作「最显著单爻」口径，与「完整转化谱」并存、语义分离（纯新增，零回归）。
+- 验收（视频三组反例，verify 场景 H）：姤(31)+1=复(32) hamming=6 且先天序相邻；坤(0)→剥(1) hamming=1；乾=63/坤=0。
+
+### G2 · 顺序方向性（`hexagram.mjs`）
+- 新增 `hexIndexFromYaos` / `hexagramIndexOf(name)`（先天序 0~63，乾=63、坤=0，初爻=最高位）；
+  `resolveHexagram` 输出加 `hex_idx`，`changed` 加 `hex_idx`。
+
+### G4 · 呈现层披露 + T1 双轨 tone
+- 新增 `lib/yijing/disclosure.mjs`（固定披露文案 + 呈现层吉凶承诺黑名单）；
+  `report.mjs` / `factor-prompt.mjs` / `generateConclusionText` / divine 紧凑输出携带披露块。
+- **T1 双轨**：`hexagram-texts.mjs` 新增 `toneDiagnosticFromYang`（阳≥5 吉 / 3~4 平 / ≤2 凶，诊断口径）；
+  四连卦各卦新增 `tone_diagnostic`；`quad-divergence.mjs` 离群判据 `toneFlip` 改用诊断口径
+  （卦义 tone 与阳数脱钩 ρ≈0.074，原判据几乎永不触发——修正「ominous 仅 4.6% ⇒ 离群检测退化」），
+  并透出 `tone_diagnostic_map`。卦义文案仍用原 tone（语义口径），verdict 链全程不读 tone（不变式 1）。
+
+### G5 · 状态转移维度
+- `transit_tone`（本卦→变卦卦义迁移，仅诊断）与 `transit_jump`（先天序跳变标注：单爻翻转位移 2^k、
+  序位不连续——「转化不连续」提示，对应「数字只加 1 却六爻全翻」的镜像情形）。
+
+### G6 · 结构不变式契约（新增 `lib/yijing/CONTRACT.md`）
+- 三条不变式：① verdict 单一裁判（永不读 tone/卦象）；② 卦象/转化谱只做结构化表达与顺序证据；
+  ③ 结构对齐 ≠ 运算等同（预测化改动必须先过 golden replay + CHANGELOG 声明）。
+- `scripts/verify.mjs` 新增场景 I 元断言：契约存在性、呈现层黑名单扫描（必涨/稳赚/注定…7 词）、
+  「全阴坤为地（卦义吉）而 verdict=不可行」经验断言。
+
+### G3 · shape 来源标记与披露
+- `shape-motor-v2.json` 已带 `source:'synthetic'`（合成先验）标记；本轮把画像透出到
+  divine 紧凑输出（`shape_profile`）并在报告披露块动态标注「梯度来自合成先验，非实测样本学习」。
+  learned（真实样本学习替换）为后续项，与翻基线同批。
+
+### G7 · 旁证域标注
+- `buildHexagramField` 输出 `excluded_domains`（未进卦、只参与 verdict 聚合的域）；
+  报告出【旁证域】段、divine 紧凑输出透出。**不扩 256 卦**（守住《周易》64 卦语义双射）。
+
+### 回归证据
+- `npm run verify`：PASS（场景 A–I 全绿；golden replay 54/54 逐股一致 —— verdict 链零回归实证）。
+- `test_hexagram` / `test_hexagram_texts`（19）/ `test_hex_encoding`（15）/ `test_v094_features`（67）全绿。
+- `test:v2` / `test:baselines`（35）/ `test:types`（36）/ `test:collapse`（15）全绿。
+
 ## 0.9.8 (2026-10-24) — 电机评审剧本按电机类型细分（异步 / 永磁）+ R5 轮廓展开骨架
 
 > 依据：`docs/优化分析-电机评审1296设计-参考PMSM异步.md`（用户："对电机方案评审剧本进行细分 → 异步电机 / 永磁电机两套"）

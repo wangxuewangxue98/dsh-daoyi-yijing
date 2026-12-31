@@ -13,7 +13,7 @@
 //   node scripts/calibrate_stock_baselines.mjs --n 60 --days 5 --fine-map --script stock-trend-v2 \
 //        --out lib/yijing/baselines-stock-v2-d5.json          # F-6 多日滚动校准
 // 网络失败时退出码非 0（不写半截基线）。
-import { writeFileSync } from 'node:fs'
+import { writeFileSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { buildStockScript, buildCheckpointDatabase } from '../lib/yijing/checkpoints.mjs'
 import { buildStockTrendV2Script } from '../lib/yijing/scripts/stock-trend-v2.mjs'
@@ -27,7 +27,9 @@ import { fetchQuotes, quoteToSignals, createCurlFetcher } from '../adapters/quot
 import { fetchDailyKlines, klineStatsOf } from '../adapters/quote-history.mjs'
 import { fetchDailyKlinesBatch, daysToSnapshots } from '../adapters/quote-history.mjs'
 import { buildStockInputs, signalsToInputs, signalsToInputsV2 } from '../adapters/stock-inputs.mjs'
-import { capBand, pctBand, stratumOfQuote } from '../lib/yijing/baselines.mjs'
+import { capBand, pctBand, stratumOfQuote, thresholdsFromBaselines } from '../lib/yijing/baselines.mjs'
+// v0.9.10 C6：码表版本迁移协议——换基线=换码表，必须出「换卦数/方向/verdict 翻面/阳数漂移」迁移谱
+import { computeMigration } from '../lib/yijing/baseline-migration.mjs'
 
 // 与 checkpoints.mjs buildStockScript 的 ASPECTS 严格一致（ci→aspect 名，供 familyOf 使用）
 const ASPECTS = ['强度', '持续性', '确定性', '边际变化', '安全边际', '催化']
@@ -128,6 +130,19 @@ const fmt = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
 const disp = (v) => (typeof v === 'number' && Number.isFinite(v) ? v.toFixed(4) : 'null')
 
 async function main() {
+  // v0.9.10 C6：先读旧基线（本次写入会覆盖 OUT_FILE），校准完成后自动产出「旧表→新表」迁移谱。
+  //   换基线=换码表——「换卦多少只、往哪个方向、verdict 有没有翻」必须留档（补 v0.9.5 欠账）。
+  const oldBaseline = (() => {
+    try {
+      const prev = JSON.parse(readFileSync(OUT_FILE, 'utf8'))
+      return prev && prev.script_id === (IS_V2 ? 'stock-trend-v2' : 'stock-trend') ? prev : null
+    } catch {
+      return null
+    }
+  })()
+  if (oldBaseline && oldBaseline.generated_at) {
+    console.log(`  C6 迁移协议：检测到旧基线（generated_at=${oldBaseline.generated_at}）→ 校准完成后产出迁移谱`)
+  }
   const pool = buildCandidatePool(SEED)
   console.log(`[1/4] 候选代码 ${pool.length} 个（seed=${SEED}），开始拉行情…`)
 
@@ -359,6 +374,7 @@ async function main() {
       name: q.name,
       stratum: stratumOf(q),
       scores: scores8,
+      verdict: r.verdict, // C6：迁移谱需逐样本 verdict（纯换表应 0 翻面；连同引擎变更可检翻面）
       coverage: r.inputs_coverage ? r.inputs_coverage.coverage : null,
       // data_density：填充数 / 全量检查点（1296 或 384）——inputs_coverage 的分母已剔除 na，
       // 报价路径下 na=未填充 → coverage 恒 100% 具误导性；density 才是真实数据丰度（P2 关键指标）。
@@ -538,6 +554,34 @@ async function main() {
       .join(' / ')}（理论上限 64）`,
   )
 
+  // v0.9.10 C6：迁移谱（旧表→新表）——同一批校准样本在两套 p50 阈值下各解一次卦。
+  //   换卦数/方向分布/verdict 翻面/卦①阳数均值漂移全部入 meta.migration（换码表时的利簋校验）。
+  const migration = oldBaseline
+    ? computeMigration(
+        rows.map((x) => ({ name: x.name, code: x.code, scores: x.scores, verdict: x.verdict })),
+        script0,
+        thresholdsFromBaselines(oldBaseline, 'p50'),
+        thresholds,
+        {
+          fromVersion: oldBaseline.generated_at || null,
+          toVersion: new Date().toISOString(),
+          method: 'calibrate_stock_baselines 重校准：同一批校准样本在旧/新 p50 阈值表下各解一次卦（先天序定方向）',
+        },
+      )
+    : {
+        from_version: null,
+        to_version: new Date().toISOString(),
+        n: rows.length,
+        hexagram_moves: 0,
+        verdict_flips: 0,
+        note: '无旧基线（首次校准），无迁移谱',
+      }
+  console.log(
+    `  C6 迁移谱：换卦 ${migration.hexagram_moves}/${rows.length}` +
+      `（方向 ${JSON.stringify(migration.move_direction || {})}；verdict 翻面 ${migration.verdict_flips ?? 0}；` +
+      `阳数均值 ${migration.yang_mean_old ?? '?'}→${migration.yang_mean_new ?? '?'}）`,
+  )
+
   const out = {
     script_id: script0.script_id,
     generated_at: new Date().toISOString(),
@@ -598,6 +642,8 @@ async function main() {
         spread_note: '各层宫分 p50 的极差；越大越需要按层阈值（v0.7.2 已落地顶层 strata.cells）',
       },
       yao_yang_ratio: yaoStats,
+      // v0.9.10 C6：码表版本迁移谱（旧表→新表；下次重校准自动产出，入 CHANGELOG）
+      migration,
       entropy_note: '每爻阳率越接近 0.5，该爻信息量越大（满熵）；偏离越大越接近冻结',
       disclaimer: '易学框架下的结构化研判，不构成投资建议',
     },

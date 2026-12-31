@@ -8,7 +8,7 @@
 //   ② 对话中的大模型（正在调工具的模型）按 prompt 填 JSON
 //   ③ 把 {"JB":0.6,...} 作为 inputs 传给 yijing_divine → LLM 打分真正驱动 384 爻
 // 语义：宫级打分为「绝对自评」（0=极弱 1=极强 0.5=中性），卦象走绝对 0.5 阈值（不走市场基线）。
-import { getBuiltinScript, DEFAULT_SCRIPT_ID } from '../../lib/yijing/checkpoints.mjs'
+import { getBuiltinScript, DEFAULT_SCRIPT_ID, fieldStatusOf } from '../../lib/yijing/checkpoints.mjs'
 import { loadCustomScript } from '../../lib/yijing/registry.mjs'
 
 export const TOOL_PARAMS = {
@@ -49,10 +49,17 @@ export function runYijingFactorPrompt(args = {}, config = {}) {
     })
     .join('\n')
 
+  // v0.9.10 C7：字段三态——legacy 剧本显式标注「保留=回滚能力，非活跃路线」，活跃路线明示。
+  const fieldStatus = fieldStatusOf(script)
+  const statusLine =
+    fieldStatus.self === 'deprecated'
+      ? `\n【剧本状态】本剧本（${script.script_id}）为 legacy 保留（回滚能力，非活跃路线）；活跃路线为 ${fieldStatus.successor}。打分仍按本剧本结构执行，回填时 script 参数也请传 "${script.script_id}" 以保持口径一致。`
+      : ''
+
   const prompt =
     `你是《道一-易经推演》的 L1→L7 分解官。请针对下面的决策事项，从太极→两仪→三才→四象→八宫逐层审视，\n` +
     `然后对剧本的八个宫逐一给出 0~1 的强弱评分（384 爻判定将直接使用你的评分，请负责任地打分）。\n\n` +
-    `【决策事项】${matter}\n\n【剧本】${script.name}（${script.script_id}）\n${domainLines}\n\n` +
+    `【决策事项】${matter}\n\n【剧本】${script.name}（${script.script_id}）\n${domainLines}${statusLine}\n\n` +
     `【打分规则】\n` +
     `1. 每宫一个 0~1 分：0=极弱/极不利，0.5=中性/无证据，1=极强/极有利。\n` +
     `2. 除非确实中性，避免恰好 0.5（0.5 会被判为阳爻边界，建议向两侧偏移 ≥0.05）。\n` +
@@ -62,11 +69,15 @@ export function runYijingFactorPrompt(args = {}, config = {}) {
     `   {"domains":{"${script.domains[0].code}":{"score":0.6,"reason":"…"},…},"notes":"一句话总评"}\n\n` +
     `【评分回填】拿到 JSON 后，把其中的分值扁平化为 {"${script.domains
       .map((d) => `${d.code}":0.5,"`)
-      .join('')}…} 形态，作为 inputs 参数传给 yijing_divine（script 传 "${script.script_id}"），即可得到由你的打分驱动的卦象结论。`
+      .join('')}…} 形态，作为 inputs 参数传给 yijing_divine（script 传 "${script.script_id}"），即可得到由你的打分驱动的卦象结论。\n\n` +
+    `【口径披露】卦象（乾/坤/…）为结构化表达外壳，卦义判词源自《周易》卦义固定表；\n` +
+    `决策结论（verdict/综合分）由确定性引擎独立产出，全程不读取 tone——「卦性吉凶」与「结论可行否」互不隶属；\n` +
+    `本卦↔变卦的转化谱为顺序证据，非概率预测、不承诺吉凶。`
 
   return {
     script_id: script.script_id,
     script_name: script.name,
+    field_status: { self: fieldStatus.self, successor: fieldStatus.successor }, // v0.9.10 C7 字段三态
     domains: script.domains.map((d) => ({ code: d.code, name: d.name, bagua: d.bagua })),
     prompt,
     usage: {

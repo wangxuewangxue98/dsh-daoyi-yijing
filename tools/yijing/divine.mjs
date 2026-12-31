@@ -3,9 +3,10 @@ import { evaluate } from '../../lib/yijing/reviewer.mjs'
 import { getBuiltinScript, buildCheckpointDatabase, DEFAULT_SCRIPT_ID } from '../../lib/yijing/checkpoints.mjs'
 import { loadCustomScript } from '../../lib/yijing/registry.mjs'
 import { extractCodes, buildStockInputs, signalsToInputsV2 } from '../../adapters/stock-inputs.mjs'
-import { loadBaselines, thresholdsFromBaselines } from '../../lib/yijing/baselines.mjs'
+import { loadBaselines, thresholdsFromBaselines, bucketPeersFromBaselines } from '../../lib/yijing/baselines.mjs'
 import { stratumOfQuote, stratumThresholdsFromBaselines, baselinesForStratum } from '../../lib/yijing/baselines.mjs'
 import { quadText } from '../../lib/yijing/quad-hexagram.mjs'
+import { DISCLOSURE_CORE } from '../../lib/yijing/disclosure.mjs'
 import { callCloudModel, resolveCloudSettings, isCloudSettingsViable, getCloudModelAdapter } from '../../lib/yijing/cloud-model.mjs'
 import { FINE_MAP } from '../../lib/yijing/subdomain-fine-map.mjs'
 import { runLlmScoring, buildEvidencePack, mergeLlmScores } from '../../lib/yijing/llm-scoring.mjs'
@@ -280,6 +281,7 @@ export async function runYijingDivine(args = {}, config = {}) {
   let hexThresholds = null
   let hexEncoding = 'absolute'
   let stratumBaselines = null // v0.7.2 按层基线（四连卦用）；无行情/无分层时 null → 回落总体
+  let bucketBaselines = null // v0.9.10 C5：分桶同伴数参照（加载了基线即记录）
 
   // 行情自动路径：股票系剧本（stock-trend 384 / stock-trend-v2 1296）+ 无检查点级 inputs + 解析到代码
   const isStockScript = scriptArg && (scriptArg.script_id === 'stock-trend' || scriptArg.script_id === 'stock-trend-v2')
@@ -390,6 +392,7 @@ export async function runYijingDivine(args = {}, config = {}) {
           if (args.hexEncoding !== 'absolute') {
             const bl = loadBaselines(scriptArg.script_id, { file: config.stockBaselinesPath || undefined })
             if (bl) {
+              bucketBaselines = bl // C5：分桶同伴数参照（校准样本卦分布）
               // v0.7.2 按层阈值：行情快照即可知 stratum（市值带×涨跌带）→ 层内阈值优先；缺层/小样本回落总体
               const stratum = stratumOfQuote(hit.quote)
               const cell = stratumThresholdsFromBaselines(bl, stratum)
@@ -416,6 +419,7 @@ export async function runYijingDivine(args = {}, config = {}) {
     // LLM/手工宫级打分语义为「绝对自评」→ 默认不走市场基线；显式要求时才用
     const bl = loadBaselines(scriptArg?.script_id || '', { file: config.stockBaselinesPath || undefined })
     if (bl) {
+      bucketBaselines = bl // C5：分桶同伴数参照（校准样本卦分布）
       hexThresholds = thresholdsFromBaselines(bl, 'p50')
       hexEncoding = 'baseline'
     }
@@ -469,6 +473,13 @@ export async function runYijingDivine(args = {}, config = {}) {
   // v0.9.1 N-3：贴线摇摆告警
   if (result.verdict_swing && result.verdict_swing.borderline) {
     const extra = `⚠ 结论贴线：${result.verdict_swing.note}`
+    notice = notice ? notice + '\n' + extra : extra
+  }
+  // v0.9.10 C2：冗余校验告警（四卦同源投影不自洽 / 阳数-verdict 一致性门失败）。
+  //   只告警不推翻 verdict（CONTRACT.md 不变式 1）——「己卯年配甲子月」式的编码自检失败，优先人工复核。
+  const rcC2 = result.redundancy_checks
+  if (rcC2 && (rcC2.yao_verdict_consistency === 'fail' || rcC2.quad_projection === 'warn')) {
+    const extra = `⚠ 冗余校验告警：${rcC2.note || '同源投影/阳数一致性自检未通过，优先人工复核'}`
     notice = notice ? notice + '\n' + extra : extra
   }
 
@@ -554,6 +565,27 @@ export async function runYijingDivine(args = {}, config = {}) {
       baseline: result.quad_hexagram ? result.quad_hexagram.structure.baseline : null,
     },
     quad_hexagram: compactQuad(result.quad_hexagram, maxQuadHexes(authTier)),
+    // v0.9.9 G1/G5：本卦→变卦转化谱（先天序相邻性/汉明距离/单爻翻转谱/transit 诊断量；
+    //   仅顺序证据，不参与 verdict 链——CONTRACT.md 不变式 2）
+    hexagram_sequence: result.hexagram ? result.hexagram.hexagram_sequence : null,
+    // v0.9.9 G7：未进卦的旁证域（只参与 verdict 聚合，不参与卦象——透明度补强）
+    excluded_domains: result.hexagram ? result.hexagram.excluded_domains : [],
+    // v0.9.9 G3：shape 表画像（enabled/source；source='synthetic' 表示合成先验，非实测样本所学）
+    shape_profile: result.shape_profile || null,
+    // v0.9.9 G4：呈现层披露（固定文案；历史层「结构外壳 ≠ 预测内核」落地）
+    disclosure: DISCLOSURE_CORE,
+    // v0.9.10 C1：有效信息量审计（表面比特 vs 有效比特；「19 比特是算出来的」的插件版）
+    info_audit: result.info_audit || null,
+    // v0.9.10 C2：冗余校验位（quad_projection / tone_verdict_track / yao_verdict_consistency）
+    redundancy_checks: result.redundancy_checks || null,
+    // v0.9.10 C3：传感器精度声明 + 弱判定爻（marginal）
+    sensor_precision: result.sensor_precision || null,
+    // v0.9.10 C4：庚帖（一行定长传输串，跨会话/跨机器可 grep、可作 golden 二级索引）
+    compact_code: result.compact_code || null,
+    // v0.9.10 C5：分桶同伴数（基线校准样本中同卦同伴；「分桶标签，不是身份证」）
+    bucket: result.hexagram && result.hexagram.name
+      ? bucketPeersFromBaselines(bucketBaselines, result.hexagram.name)
+      : null,
     llm: compactLlm(result.llm),
     // v0.9.4 Phase 1/2：授权态透明化（两轴 + 日限余量 + 能力），便于用户理解与升级决策
     auth: {

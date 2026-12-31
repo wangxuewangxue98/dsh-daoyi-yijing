@@ -285,6 +285,27 @@ function compactQuadForBatch(quad) {
   }
 }
 
+// v0.9.10 C5 分桶同伴数：「平均每时辰约 1800 人共用一组八字」的插件版。
+// 同（卦名，verdict）桶在批次内的同伴数/share —— 本结论是分桶标签，不是该标的唯一身份判据。
+export function bucketizeBatch(results) {
+  const combo = new Map()
+  for (const r of results) {
+    const k = `${r.hexagram && r.hexagram.name}|${r.verdict}`
+    combo.set(k, (combo.get(k) || 0) + 1)
+  }
+  for (const r of results) {
+    const peers = combo.get(`${r.hexagram && r.hexagram.name}|${r.verdict}`) || 1
+    r.bucket = {
+      hexagram: r.hexagram && r.hexagram.name,
+      verdict: r.verdict,
+      peers,
+      share: results.length ? Number((peers / results.length).toFixed(4)) : null,
+      note: '分桶标签，不是该标的唯一身份判据：批内同（卦，verdict）同伴数/share（C5 粒度声明）',
+    }
+  }
+  return results
+}
+
 // ===== 批量推演（可测试化：默认离线；live=true 走在线适配层，失败整体回退基线）=====
 export async function runBatch(opts = {}) {
   const live = Boolean(opts.live)
@@ -410,6 +431,9 @@ export async function runBatch(opts = {}) {
     })
   }
 
+  // v0.9.10 C5：分桶同伴数落到每只结果（同卦同 verdict 批内同伴数/share）
+  bucketizeBatch(results)
+
   // ===== 汇总输出 =====
   const dist = {}
   for (const r of results) dist[r.trend] = (dist[r.trend] || 0) + 1
@@ -475,6 +499,8 @@ export async function runBatch(opts = {}) {
       },
       rules: '见脚本头注释' + (live ? '与 adapters/quote.mjs RULES_TEXT' : '') + '；无数据域一律 NA，不造假填充',
       count: results.length,
+      // v0.9.10 C5：粒度声明（分桶标签 ≠ 身份证）
+      bucket_note: '分桶标签，不是身份证：每只 result.bucket = 批内同（卦名，verdict）同伴数/share——粒度决定用途',
       disclaimer: '结构化多因子研判示意，不构成任何投资建议',
     },
     sector_avg: Object.fromEntries(Object.entries(sectorAvg).map(([k, v]) => [k, Number(v.toFixed(2))])),
